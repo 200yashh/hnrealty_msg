@@ -38,7 +38,7 @@ label{display:block;margin-top:10px;color:var(--mut);font-size:13px}
 <div class="row"><button class="go" id="save">Save template</button><button id="del">Delete</button><button id="cancel">Cancel</button></div>
 </div>
 <div id="fields"></div>
-<label><input type="checkbox" id="skip" style="width:auto"> Khali fields message me mat dikhao</label>
+<label><input type="checkbox" id="skip" checked style="width:auto"> Khali fields message me mat dikhao</label>
 <div class="row"><button class="go" id="gen">Generate message</button><button id="clear">Clear fields</button></div>
 </section>
 <section>
@@ -49,28 +49,7 @@ label{display:block;margin-top:10px;color:var(--mut);font-size:13px}
 </main>
 <script>
 const defaults=[
-{name:"Residential",text:`🏠 Residential Property for Rent 🏠
-
-📌 Property Name :
-📍 Area :
-🛏️ BHK :
-📐 Sqft :
-⚙️ Condition :
-💰 Rent :
-💵 Deposit :
-🚿 Bathroom :
-🌇 Balcony :
-📅 Possession :
-🚗 Parking :
-🏬 Unit Floor :
-🏢 Total Floors :
-🚪 Flat No. :
-📸 Photos / Video :
-🤝 Owner Side Brokerage :
-👤 Owner :
-👥 Calling Team :
-📋 Property ID :`},
-{name:"Commercial",text:`🏢 Commercial Property for Rent - Office 🏢
+{name:"Commercial Rent",text:`🏢 Commercial Property for Rent - Office 🏢
 
 📌 Property Name :
 📍 Area :
@@ -92,8 +71,71 @@ const defaults=[
 🤝 Owner Side Brokerage :
 👤 Owner :
 👥 Calling Team :
+📋 Property ID :`},
+{name:"Commercial Sell",text:`🏢 Commercial Property for Sale - Office 🏢
+
+📌 Property Name :
+📍 Area :
+📐 Sqft :
+⚙️ Condition :
+💰 Price :
+👔 Cabin :
+💺 Workstation :
+📝 Conference Room :
+🍽️ Pantry :
+🛎️ Reception :
+🚻 Washroom :
+📅 Possession :
+🚗 Parking :
+🏬 Unit Floor :
+🏢 Total Floors :
+🏢 Office No. :
+📸 Photos / Video :
+🤝 Owner Side Brokerage :
+👤 Owner :
+👥 Calling Team :
+📋 Property ID :`},
+{name:"Residential Rent",text:`🏡 Residential Property for Rent 🏡
+
+📌 Property Name :
+📍 Area :
+🛏️ BHK :
+🛋️ Condition :
+👨‍👩‍👧 Available For :
+🐶 Pets Allow :
+🧭 Facing :
+💰 Rent :
+📆 Possession :
+🚗 Car Parking :
+🏢 Total Floor :
+🏢 Unit Floor :
+🏢 Unit No :
+📸 Photos :
+🤝 Owner Side :
+👤 Owner :
+👥 Calling Team :
+📋 Property ID :`},
+{name:"Residential Sell",text:`🏡 Residential Property for sell 🏡
+
+🏢 Property Name :
+📍 Area / Location :
+🛏️ BHK :
+📏 SQFT :
+🛠️ Condition :
+🧭 Facing :
+💰 Price :
+🛠️ Maintenance :
+🛗 Lift :
+🚗 Parking :
+🏬 Total Floors :
+📌 Unit Floor :
+🔢 Unit No :
+🏗️ Construction :
+🤝 Owner Side Brokerage :
+👤 Owner Contact :
+👥 Calling Team :
 📋 Property ID :`}];
-const $=id=>document.getElementById(id), KEY="wa-templates";
+const $=id=>document.getElementById(id), KEY="wa-templates-v2";
 let list=defaults, cur=0, editing=-1, values={}, message="";
 try{const s=JSON.parse(localStorage.getItem(KEY));if(Array.isArray(s)&&s.length)list=s}catch(e){}
 const store=()=>{try{localStorage.setItem(KEY,JSON.stringify(list))}catch(e){$("status").textContent="Template is browser me save nahi ho paya."}};

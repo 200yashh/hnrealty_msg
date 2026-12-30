@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Property WhatsApp Message Maker</title>
+<meta name="claude:search" content="A form that turns property details into a WhatsApp message. Pick a residential or commercial template, fill the fields, then generate and copy the text with bold labels. Templates can be edited and new ones added.">
+<style>
+:root{box-sizing:border-box;color-scheme:light;--bg:#eef2f0;--card:#fff;--ink:#14241f;--mut:#5a6b65;--line:#cdd8d3;--acc:#0b6b55;--on:#fff;--bub:#d9fdd3;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#0c1713;--card:#14231e;--ink:#e6efeb;--mut:#98aaa3;--line:#2b3f38;--acc:#38c9a0;--on:#06231a;--bub:#0f4d3d}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#0c1713;--card:#14231e;--ink:#e6efeb;--mut:#98aaa3;--line:#2b3f38;--acc:#38c9a0;--on:#06231a;--bub:#0f4d3d}
+*,*::before,*::after{box-sizing:inherit}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,sans-serif}
+main{max-width:980px;margin:auto;padding:20px;display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));align-items:start}
+h1{font-size:22px;margin:0;grid-column:1/-1}
+section{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;min-width:0}
+input,select,textarea,button{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:7px;padding:9px 11px}
+input,select,textarea{width:100%;font-size:16px}
+button{cursor:pointer}
+button.go{background:var(--acc);border-color:var(--acc);color:var(--on);font-weight:700}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+label{display:block;margin-top:10px;color:var(--mut);font-size:13px}
+#out{background:var(--bub);border-radius:10px;padding:14px;white-space:pre-wrap;overflow-wrap:anywhere;min-height:80px}
+#status{min-height:1.5em;margin:8px 0 0;color:var(--acc)}
+#editor textarea{min-height:260px;margin-top:8px}
+</style>
+</head>
+<body>
+<main>
+<h1>WhatsApp Property Message</h1>
+<section>
+<select id="pick" aria-label="Template"></select>
+<div class="row"><button id="edit">Edit template</button><button id="add">New template</button></div>
+<div id="editor" hidden>
+<label>Template name<input id="name"></label>
+<textarea id="text" aria-label="Template text"></textarea>
+<div class="row"><button class="go" id="save">Save template</button><button id="del">Delete</button><button id="cancel">Cancel</button></div>
+</div>
+<div id="fields"></div>
+<label><input type="checkbox" id="skip" style="width:auto"> Khali fields message me mat dikhao</label>
+<div class="row"><button class="go" id="gen">Generate message</button><button id="clear">Clear fields</button></div>
+</section>
+<section>
+<div id="out">Fields bharo aur "Generate message" dabao.</div>
+<p id="status" role="status"></p>
+<button id="copy">Copy again</button>
+</section>
+</main>
+<script>
+const defaults=[
+{name:"Residential",text:`🏠 Residential Property for Rent 🏠
+
+📌 Property Name :
+📍 Area :
+🛏️ BHK :
+📐 Sqft :
+⚙️ Condition :
+💰 Rent :
+💵 Deposit :
+🚿 Bathroom :
+🌇 Balcony :
+📅 Possession :
+🚗 Parking :
+🏬 Unit Floor :
+🏢 Total Floors :
+🚪 Flat No. :
+📸 Photos / Video :
+🤝 Owner Side Brokerage :
+👤 Owner :
+👥 Calling Team :
+📋 Property ID :`},
+{name:"Commercial",text:`🏢 Commercial Property for Rent - Office 🏢
+
+📌 Property Name :
+📍 Area :
+📐 Sqft :
+⚙️ Condition :
+💰 Rent :
+👔 Cabin :
+💺 Workstation :
+📝 Conference Room :
+🍽️ Pantry :
+🛎️ Reception :
+🚻 Washroom :
+📅 Possession :
+🚗 Parking :
+🏬 Unit Floor :
+🏢 Total Floors :
+🏢 Office No. :
+📸 Photos / Video :
+🤝 Owner Side Brokerage :
+👤 Owner :
+👥 Calling Team :
+📋 Property ID :`}];
+const $=id=>document.getElementById(id), KEY="wa-templates";
+let list=defaults, cur=0, editing=-1, values={}, message="";
+try{const s=JSON.parse(localStorage.getItem(KEY));if(Array.isArray(s)&&s.length)list=s}catch(e){}
+const store=()=>{try{localStorage.setItem(KEY,JSON.stringify(list))}catch(e){$("status").textContent="Template is browser me save nahi ho paya."}};
+const HOLD=/##\s*([^#\n]+?)\s*#+/g;
+
+// Har line ko parse karo: ##field## placeholders, ya "Label : value"
+function parse(text){
+  return text.split("\n").map((raw,i)=>{
+    const line=raw.trim();
+    const parts=line.split(HOLD);
+    if(parts.length>1) return {parts:parts.map((p,j)=>j%2?{key:p,label:p}:{fixed:p})};
+    const c=line.indexOf(":");
+    if(c<0) return {parts:[{fixed:line}]};
+    const label=line.slice(0,c).trim();
+    return {parts:[{fixed:label+" :"},{fixed:" "},{key:i+"|"+label,label,def:line.slice(c+1).trim()}]};
+  });
+}
+function render(){
+  $("pick").replaceChildren(...list.map((t,i)=>new Option(t.name,i,false,i===cur)));
+  values={};message="";$("status").textContent="";
+  $("out").textContent='Fields bharo aur "Generate message" dabao.';
+  const box=$("fields");box.replaceChildren();const seen=new Set();
+  parse(list[cur].text).forEach(l=>l.parts.forEach(p=>{
+    if(!p.key||seen.has(p.key))return;seen.add(p.key);
+    const lab=document.createElement("label"),inp=document.createElement("input");
+    lab.textContent=p.label;inp.value=values[p.key]=p.def||"";
+    inp.oninput=()=>values[p.key]=inp.value;
+    inp.onkeydown=e=>{if(e.key==="Enter")$("gen").click()};
+    lab.append(inp);box.append(lab);
+  }));
+}
+const bold=s=>s.replace(/^(\s*)(.*?)(\s*)$/,(m,a,b,c)=>b?a+"*"+b.replace(/\*/g,"")+"*"+c:m);
+function build(){
+  const skip=$("skip").checked, out=[], html=[];
+  parse(list[cur].text).forEach(l=>{
+    const keys=l.parts.filter(p=>p.key);
+    if(skip&&keys.length&&keys.every(p=>!values[p.key].trim()))return;
+    let msg="";const el=document.createElement("div");
+    l.parts.forEach(p=>{
+      const t=p.key?values[p.key].trim():p.fixed;
+      msg+=p.key?t:bold(t);
+      if(p.key||!t.trim())el.append(t);else{const b=document.createElement("b");b.textContent=t;el.append(b)}
+    });
+    if(!el.textContent)el.append(document.createElement("br"));
+    out.push(msg.trimEnd());html.push(el);
+  });
+  message=out.join("\n");$("out").replaceChildren(...html);
+}
+async function copy(){
+  if(!message){$("status").textContent="Pehle message generate karo.";return}
+  let ok=false;
+  try{await navigator.clipboard.writeText(message);ok=true}catch(e){
+    const t=document.createElement("textarea");t.value=message;document.body.append(t);t.select();
+    try{ok=document.execCommand("copy")}catch(_){}
+    t.remove();
+  }
+  $("status").textContent=ok?"Message copy ho gaya. WhatsApp me paste karo.":"Auto copy nahi hua. Preview text select karke copy karo.";
+}
+function openEditor(i){
+  editing=i;$("editor").hidden=false;$("del").hidden=i<0||list.length<2;
+  $("name").value=i<0?"":list[i].name;
+  $("text").value=i<0?"Title\n\nFloor No : \nRent : ##rent## per month":list[i].text;
+}
+$("pick").onchange=e=>{cur=+e.target.value;$("editor").hidden=true;render()};
+$("edit").onclick=()=>openEditor(cur);
+$("add").onclick=()=>openEditor(-1);
+$("cancel").onclick=()=>$("editor").hidden=true;
+$("save").onclick=()=>{
+  const t={name:$("name").value.trim()||"Untitled",text:$("text").value};
+  list=list.slice();if(editing<0){list.push(t);cur=list.length-1}else list[editing]=t;
+  store();$("editor").hidden=true;render();
+};
+let armed=false;
+$("del").onclick=()=>{
+  if(!armed){armed=true;$("del").textContent="Confirm delete";setTimeout(()=>{armed=false;$("del").textContent="Delete"},3000);return}
+  armed=false;$("del").textContent="Delete";
+  list=list.filter((_,i)=>i!==editing);cur=0;store();$("editor").hidden=true;render();
+};
+$("gen").onclick=()=>{build();copy()};
+$("copy").onclick=copy;
+$("clear").onclick=render;
+render();
+</script>
+</body>
+</html>
